@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Tetris Mobile</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <style>
+        /* CSS Responsif */
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column; /* Mengubah arah layout vertikal */
+            justify-content: flex-start;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #1a1a1a;
+            color: white;
+            margin: 0;
+            padding: 10px 0;
+            user-select: none;
+            -webkit-user-select: none; /* Kompatibilitas iOS */
+            touch-action: manipulation; /* Memperbaiki responsivitas sentuhan */
+        }
+
+        #main-wrapper {
+            display: flex;
+            flex-direction: row;
+            max-width: 95vw; /* Batasi lebar total */
+        }
+
+        #game-container {
+            display: flex;
+            border: 6px solid #444;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            background-color: #333;
+            /* Prioritas canvas di mobile */
+        }
+
+        #tetris-canvas {
+            background-color: #000;
+            display: block;
+            width: 300px; /* Ukuran default */
+            height: 600px;
+        }
+
+        #sidebar {
+            padding: 10px;
+            width: 100px; /* Lebar sidebar lebih kecil */
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+        }
+        
+        #score-display {
+            padding-bottom: 5px;
+            margin-bottom: 10px;
+            border-bottom: 2px solid #555;
+        }
+
+        #score {
+            font-size: 1.5em;
+            color: #ffcc00;
+        }
+
+        #next-piece-canvas {
+            background-color: #222;
+            margin: 5px auto;
+            border: 1px solid #555;
+            width: 90px;
+            height: 90px;
+        }
+
+        /* --- Kontrol Sentuh --- */
+        #mobile-controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px; /* Jarak antar grup tombol */
+            width: 100%;
+            margin-top: 20px;
+            padding-bottom: 10px;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: row;
+            gap: 5px;
+        }
+
+        .ctrl-btn {
+            background-color: #555;
+            color: white;
+            border: none;
+            padding: 15px 20px;
+            font-size: 1.2em;
+            cursor: pointer;
+            border-radius: 8px;
+            box-shadow: 0 4px #333;
+            transition: all 0.1s;
+        }
+
+        .ctrl-btn:active {
+            box-shadow: 0 2px #333;
+            transform: translateY(2px);
+        }
+
+        #btn-left, #btn-right { width: 60px; }
+        #btn-rotate, #btn-soft-drop { width: 80px; }
+        #btn-hard-drop { 
+            padding: 15px 40px; 
+            background-color: #e65c00; 
+            box-shadow: 0 4px #a04000;
+        }
+
+        /* Penyesuaian untuk layar sangat kecil */
+        @media (max-width: 550px) {
+            #main-wrapper {
+                flex-direction: column;
+                align-items: center;
+            }
+            #sidebar {
+                width: 100%;
+                flex-direction: row;
+                justify-content: space-around;
+                border-top: 2px solid #555;
+                padding: 10px 0;
+            }
+            #tetris-canvas {
+                /* Perhitungan agar canvas muat di layar kecil */
+                width: 90vw;
+                height: 180vw; /* 90vw * 2 (rasio 1:2) */
+                max-width: 300px;
+                max-height: 600px;
+            }
+            #game-container {
+                flex-direction: column;
+                border: none;
+                border-bottom: 6px solid #444;
+            }
+            #score-display {
+                border-bottom: none;
+            }
+            #next-piece-canvas {
+                margin: 0;
+            }
+        }
+
+        #game-over-message {
+            position: fixed; /* Menggunakan fixed agar tetap di tengah viewport mobile */
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 10px;
+            border: 3px solid red;
+            display: none;
+            text-align: center;
+            z-index: 10;
+        }
+        
+    </style>
+</head>
+<body>
+
+    <div id="main-wrapper">
+        <div id="game-container">
+            <canvas id="tetris-canvas" width="300" height="600"></canvas>
+            
+            <div id="sidebar">
+                <div id="score-display">
+                    <h2>SKOR</h2>
+                    <span id="score">0</span>
+                </div>
+                
+                <div id="next-display">
+                    <h3>BERIKUTNYA</h3>
+                    <canvas id="next-piece-canvas" width="120" height="90"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="mobile-controls">
+        <div class="control-group">
+            <button id="btn-left" class="ctrl-btn" ontouchstart="handleTouch('left', true)" ontouchend="handleTouch('left', false)">&#9664;</button>
+            <button id="btn-right" class="ctrl-btn" ontouchstart="handleTouch('right', true)" ontouchend="handleTouch('right', false)">&#9654;</button>
+        </div>
+
+        <div class="control-group">
+            <button id="btn-rotate" class="ctrl-btn" onclick="control('rotate')">ROTASI</button>
+            <button id="btn-soft-drop" class="ctrl-btn" ontouchstart="handleTouch('soft-drop', true)" ontouchend="handleTouch('soft-drop', false)">↓ CEPAT</button>
+        </div>
+
+        <button id="btn-hard-drop" class="ctrl-btn" onclick="control('hard-drop')">JATUH SPASI</button>
+    </div>
+
+
+    <div id="game-over-message">
+        <h1>GAME OVER!</h1>
+        <p>Skor Akhir Anda: <span id="final-score">0</span></p>
+        <button onclick="startGame()">Mulai Lagi</button>
+    </div>
+
+    <script>
+        // --- Pengaturan Dasar & Variabel Global ---
+        const canvas = document.getElementById('tetris-canvas');
+        const ctx = canvas.getContext('2d');
+        const nextCanvas = document.getElementById('next-piece-canvas');
+        const nextCtx = nextCanvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const gameOverMessage = document.getElementById('game-over-message');
+        const finalScoreElement = document.getElementById('final-score');
+
+        const ROWS = 20;
+        const COLS = 10;
+        const BLOCK_SIZE = 30; // Blok 30px x 30px
+
+        // --- Bentuk Tetromino (Matrix) ---
+        const SHAPES = [
+            [[1, 1, 1, 1]], // I (Cyan)
+            [[1, 1, 1], [1, 0, 0]], // J (Blue)
+            [[1, 1, 1], [0, 0, 1]], // L (Orange)
+            [[1, 1], [1, 1]], // O (Yellow)
+            [[0, 1, 1], [1, 1, 0]], // S (Lime)
+            [[1, 1, 1], [0, 1, 0]], // T (Red)
+            [[1, 1, 0], [0, 1, 1]] // Z (Purple)
+        ];
+        const COLORS = ['cyan', 'blue', 'orange', 'yellow', 'lime', 'red', 'purple'];
+        
+        // Variabel Game
+        let grid;
+        let score;
+        let currentPiece;
+        let nextPiece;
+        let isGameOver;
+        let dropInterval = 1000;
+        let touchMoveInterval = 100; // Interval pergerakan untuk sentuhan
+
+        // Status Tombol Sentuh
+        const touchStatus = { 'left': false, 'right': false, 'soft-drop': false };
+        let touchMoveTimer = null;
+        let touchDropTimer = null;
+
+        // --- Fungsi Grid, Blok, dan Piece (Sama seperti versi sebelumnya) ---
+        function createGrid() {
+            return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+        }
+
+        function drawBlock(ctx, x, y, color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+            ctx.strokeStyle = '#222';
+            ctx.strokeRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+        }
+
+        function createPiece() {
+            const index = Math.floor(Math.random() * SHAPES.length);
+            return {
+                shape: SHAPES[index],
+                color: COLORS[index],
+                x: Math.floor(COLS / 2) - Math.floor(SHAPES[index][0].length / 2),
+                y: 0
+            };
+        }
+
+        function drawPiece(piece, context, offsetX = 0, offsetY = 0) {
+            piece.shape.forEach((row, r) => {
+                row.forEach((value, c) => {
+                    if (value) {
+                        drawBlock(context, piece.x + c + offsetX, piece.y + r + offsetY, piece.color);
+                    }
+                });
+            });
+        }
+        
+        function isValidMove(piece) {
+            for (let r = 0; r < piece.shape.length; r++) {
+                for (let c = 0; c < piece.shape[r].length; c++) {
+                    if (piece.shape[r][c]) {
+                        const newX = piece.x + c;
+                        const newY = piece.y + r;
+                        if (newX < 0 || newX >= COLS || newY >= ROWS) { return false; }
+                        if (newY >= 0 && grid[newY][newX] !== 0) { return false; }
+                    }
+                }
+            }
+            return true;
+        }
+
+        function lockPiece() {
+            currentPiece.shape.forEach((row, r) => {
+                row.forEach((value, c) => {
+                    if (value) {
+                        if (currentPiece.y + r < 0) {
+                            isGameOver = true;
+                        } else {
+                            grid[currentPiece.y + r][currentPiece.x + c] = currentPiece.color;
+                        }
+                    }
+                });
+            });
+            clearRows();
+            currentPiece = nextPiece;
+            nextPiece = createPiece();
+            if (!isValidMove(currentPiece)) { isGameOver = true; }
+        }
+
+        function clearRows() {
+            let rowsCleared = 0;
+            for (let r = ROWS - 1; r >= 0; r--) {
+                if (grid[r].every(cell => cell !== 0)) {
+                    rowsCleared++;
+                    for (let rr = r; rr > 0; rr--) { grid[rr] = grid[rr - 1]; }
+                    grid[0] = Array(COLS).fill(0);
+                    r++; 
+                }
+            }
+            if (rowsCleared > 0) {
+                const points = [0, 40, 100, 300, 1200];
+                score += points[rowsCleared];
+                dropInterval = Math.max(100, dropInterval * 0.95); // Percepat sedikit
+            }
+        }
+
+        function rotate(piece) {
+            let newShape = piece.shape[0].map((_, colIndex) => piece.shape.map(row => row[colIndex]));
+            newShape.forEach(row => row.reverse());
+            return newShape;
+        }
+
+        function tryMove(dx, dy) {
+            const tempPiece = {...currentPiece, x: currentPiece.x + dx, y: currentPiece.y + dy};
+            if (isValidMove(tempPiece)) {
+                currentPiece = tempPiece;
+                return true;
+            }
+            return false;
+        }
+
+        function dropPiece(instant = false) {
+            if (instant) {
+                while(tryMove(0, 1));
+                lockPiece();
+            } else {
+                if (!tryMove(0, 1)) {
+                    lockPiece();
+                }
+            }
+        }
+
+        // --- Fungsi Kontrol (Digunakan oleh Keyboard dan Tombol Sentuh) ---
+        function control(action) {
+            if (isGameOver) return;
+            
+            if (action === 'left') {
+                tryMove(-1, 0);
+            } else if (action === 'right') {
+                tryMove(1, 0);
+            } else if (action === 'soft-drop') {
+                dropPiece();
+            } else if (action === 'hard-drop') {
+                dropPiece(true);
+            } else if (action === 'rotate') {
+                const rotated = rotate(currentPiece);
+                const tempPiece = {...currentPiece, shape: rotated};
+                
+                // Implementasi Wall Kick Sederhana
+                if (isValidMove(tempPiece)) {
+                    currentPiece = tempPiece;
+                } else if (isValidMove({...tempPiece, x: tempPiece.x + 1})) {
+                    tempPiece.x += 1;
+                    currentPiece = tempPiece;
+                } else if (isValidMove({...tempPiece, x: tempPiece.x - 1})) {
+                    tempPiece.x -= 1;
+                    currentPiece = tempPiece;
+                }
+            }
+            draw();
+        }
+
+        // --- Logika Kontrol Sentuh ---
+        function handleTouch(direction, isStart) {
+            touchStatus[direction] = isStart;
+
+            if (isStart) {
+                // Eksekusi kontrol pertama kali
+                if (direction !== 'soft-drop') { // Soft-drop ditangani di touchDropLoop
+                    control(direction);
+                }
+
+                // Mulai loop pergerakan berulang
+                if (!touchMoveTimer && (direction === 'left' || direction === 'right')) {
+                    touchMoveTimer = setInterval(() => {
+                        if (touchStatus[direction]) {
+                            control(direction);
+                        } else {
+                            clearInterval(touchMoveTimer);
+                            touchMoveTimer = null;
+                        }
+                    }, touchMoveInterval);
+                }
+
+                // Mulai soft drop berulang
+                if (!touchDropTimer && direction === 'soft-drop') {
+                    touchDropTimer = setInterval(() => {
+                        if (touchStatus['soft-drop']) {
+                            control('soft-drop');
+                        } else {
+                            clearInterval(touchDropTimer);
+                            touchDropTimer = null;
+                        }
+                    }, touchMoveInterval / 2); // Lebih cepat dari pergerakan horizontal
+                }
+
+            } else {
+                // Ketika sentuhan dihentikan
+                if (direction === 'left' || direction === 'right') {
+                    if (touchMoveTimer) {
+                        clearInterval(touchMoveTimer);
+                        touchMoveTimer = null;
+                    }
+                }
+                if (direction === 'soft-drop') {
+                    if (touchDropTimer) {
+                        clearInterval(touchDropTimer);
+                        touchDropTimer = null;
+                    }
+                }
+            }
+        }
+
+
+        // --- Loop Game dan Gambar (Sama seperti versi sebelumnya) ---
+        let lastTime = 0;
+        let dropCounter = 0;
+
+        function gameLoop(time = 0) {
+            const deltaTime = time - lastTime;
+            lastTime = time;
+
+            if (isGameOver) {
+                gameOverMessage.style.display = 'block';
+                finalScoreElement.innerText = score;
+                return;
+            }
+
+            dropCounter += deltaTime;
+            if (dropCounter > dropInterval) {
+                dropPiece();
+                dropCounter = 0;
+            }
+
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function draw() {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (grid[r][c] !== 0) { drawBlock(ctx, c, r, grid[r][c]); }
+                }
+            }
+            
+            drawPiece(currentPiece, ctx);
+            scoreElement.innerText = score;
+
+            nextCtx.fillStyle = '#222';
+            nextCtx.fillRect(0, 0, nextCanvas.width, nextCanvas.height);
+            
+            const shapeWidth = nextPiece.shape[0].length;
+            const shapeHeight = nextPiece.shape.length;
+            const offsetX = Math.floor(nextCanvas.width / BLOCK_SIZE / 2) - Math.floor(shapeWidth / 2);
+            const offsetY = Math.floor(nextCanvas.height / BLOCK_SIZE / 2) - Math.floor(shapeHeight / 2);
+            
+            drawPiece({...nextPiece, x: offsetX, y: offsetY}, nextCtx, 0, 0); 
+        }
+
+        // --- Kontrol Keyboard (Tetap dipertahankan untuk desktop/laptop) ---
+        document.addEventListener('keydown', event => {
+            if (event.key === 'ArrowLeft') { control('left'); } 
+            else if (event.key === 'ArrowRight') { control('right'); } 
+            else if (event.key === 'ArrowDown') { control('soft-drop'); } 
+            else if (event.key === 'ArrowUp') { control('rotate'); } 
+            else if (event.key === ' ') { event.preventDefault(); control('hard-drop'); }
+            draw();
+        });
+
+
+        // --- Fungsi Inisialisasi Game ---
+        function startGame() {
+            grid = createGrid();
+            score = 0;
+            isGameOver = false;
+            dropInterval = 1000;
+            gameOverMessage.style.display = 'none';
+            currentPiece = createPiece();
+            nextPiece = createPiece();
+            gameLoop();
+        }
+
+        // Mulai Game saat halaman dimuat
+        startGame();
+    </script> 
+</body>
+</html>
